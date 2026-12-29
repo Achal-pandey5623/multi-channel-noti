@@ -1,28 +1,26 @@
-exports.up = function (knex) {
-  return knex.schema
-    .createTable('notifications', function (table) {
-      table.increments('id');
-      table.string('message', 1000).notNullable();
-      table.enum('channel', ['email', 'sms']).notNullable();
-      table.enum('status', ['pending', 'sent', 'failed']).notNullable();
-      table.timestamp('scheduled_time').nullable();
-      table.timestamp('created_at').defaultTo(knex.fn.now());
-      table.timestamp('updated_at').defaultTo(knex.fn.now());
-    })
-    .createTable('delivery', function (table) {
-      table.increments('id');
-      table.integer('notification_id').notNullable();
-      table.enum('channel', ['email', 'sms']).notNullable();
-      table.enum('status', ['delivered', 'failed']).notNullable();
-      table.timestamp('delivered_at').nullable();
-      table.timestamp('created_at').defaultTo(knex.fn.now());
-      table.foreign('notification_id').references('notifications.id');
-      table.integer('retry_count').defaultTo(0);
-    });
-};
-
-exports.down = function (knex) {
-  return knex.schema.dropTable('delivery').dropTable('notifications');
-};
-
-exports.config = { transaction: false };
+const fs = require('node:fs')
+const path = require('node:path')
+exports.up = async (knex) => {
+  if (
+    (await knex.schema.hasTable('notifications')) &&
+    !(await knex.schema.hasColumn('notifications', 'revision'))
+  ) {
+    throw new Error(
+      'Legacy schema detected. Use a fresh DB_NAME to preserve old records.',
+    )
+  }
+  const ddl = fs.readFileSync(
+    path.resolve(__dirname, '../../schema.sql'),
+    'utf8',
+  )
+  for (const statement of ddl
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean))
+    await knex.raw(statement)
+}
+exports.down = async (knex) => {
+  for (const table of ['delivery_attempts', 'notifications', 'providers'])
+    await knex.schema.dropTableIfExists(table)
+}
+exports.config = { transaction: false }

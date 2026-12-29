@@ -1,0 +1,13 @@
+{
+  "name": "multi-channel-noti",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix server ci && npm --prefix client ci && npm run migrate",
+    "migrate": "npm --prefix server run migrate",
+    "dev:api": "npm --prefix server run dev:api",
+    "dev:worker": "npm --prefix server run dev:worker",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "test": "npm --prefix server test"
+  }
+}

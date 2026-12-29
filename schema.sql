@@ -1,0 +1,32 @@
+CREATE TABLE IF NOT EXISTS notifications (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ recipient VARCHAR(200) NOT NULL,
+ message VARCHAR(1000) NOT NULL,
+ primary_channel ENUM('EMAIL','SMS') NOT NULL,
+ fallback_channel ENUM('EMAIL','SMS'),
+ scheduled_at DATETIME(3) NOT NULL,
+ status ENUM('SCHEDULED','PROCESSING','FALLBACK','DELIVERED','FAILED','CANCELLED') NOT NULL DEFAULT 'SCHEDULED',
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ enqueued BOOLEAN NOT NULL DEFAULT FALSE,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ CHECK (fallback_channel IS NULL OR fallback_channel <> primary_channel),
+ INDEX pending (status, enqueued, scheduled_at)
+);
+CREATE TABLE IF NOT EXISTS delivery_attempts (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ notification_id INT UNSIGNED NOT NULL,
+ attempt_no TINYINT UNSIGNED NOT NULL,
+ channel ENUM('EMAIL','SMS') NOT NULL,
+ status ENUM('DELIVERED','FAILED') NOT NULL,
+ latency_ms INT UNSIGNED NOT NULL,
+ error VARCHAR(255),
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY (notification_id) REFERENCES notifications(id),
+ UNIQUE (notification_id,attempt_no)
+);
+CREATE TABLE IF NOT EXISTS providers (
+ channel ENUM('EMAIL','SMS') PRIMARY KEY,
+ mode ENUM('HEALTHY','SLOW','FAIL_503') NOT NULL DEFAULT 'HEALTHY'
+);
+INSERT IGNORE INTO providers (channel) VALUES ('EMAIL'),('SMS');
